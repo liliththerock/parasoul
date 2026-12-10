@@ -1,0 +1,994 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Parasoul — AI 伴侶配對 + Soul CV</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Serif+TC:wght@600;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+
+      :root {
+        --bg: #f3effa;
+        --bg-2: #e9e2f6;
+        --surface: #ffffff;
+        --surface-2: #faf8ff;
+        --ink: #251a38;
+        --ink-soft: #5c5170;
+        --line: #ddd2ef;
+        --accent: #7c4dc4;
+        --accent-deep: #5b32a3;
+        --rose: #c14e78;
+        --rose-soft: #fbe9f1;
+        --gold: #b98a1d;
+        --chip-on: #7c4dc4;
+        --card-grad-1: #2b1b47;
+        --card-grad-2: #4a2566;
+        --card-ink: #f4edff;
+        --card-soft: #cbbcf0;
+        --shadow: 0 18px 44px rgba(59, 35, 110, .16);
+        --radius: 18px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #150e24;
+          --bg-2: #1d1332;
+          --surface: #211736;
+          --surface-2: #271b40;
+          --ink: #f0eafb;
+          --ink-soft: #b3a6cf;
+          --line: #3d2c5e;
+          --accent: #b394f5;
+          --accent-deep: #cdb2ff;
+          --rose: #ef9dbc;
+          --rose-soft: #3a1f33;
+          --gold: #e3b959;
+          --chip-on: #8a5fd6;
+          --card-grad-1: #31205a;
+          --card-grad-2: #572a70;
+          --card-ink: #f7f1ff;
+          --card-soft: #d3c3f5;
+          --shadow: 0 18px 44px rgba(0, 0, 0, .45);
+        }
+      }
+
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        *, *::before, *::after { animation: none !important; transition: none !important; }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Noto Sans TC", system-ui, -apple-system, "PingFang TC", sans-serif;
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+      }
+      .serif { font-family: "Noto Serif TC", "Cormorant Garamond", serif; }
+      .latin-serif { font-family: "Cormorant Garamond", "Noto Serif TC", serif; }
+
+      .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+
+      /* ---------- top bar ---------- */
+      .topbar {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 18px 0 6px;
+      }
+      .wordmark { font-family: "Cormorant Garamond", serif; font-size: 1.9rem; font-weight: 600; letter-spacing: .02em; color: var(--ink); text-decoration: none; }
+      .wordmark em { font-style: italic; color: var(--rose); }
+      .wordmark .cv { font-family: "Noto Sans TC", sans-serif; font-size: .68rem; font-weight: 700; letter-spacing: .22em; color: var(--accent); border: 1.5px solid var(--accent); border-radius: 999px; padding: 3px 9px 2px; vertical-align: middle; margin-left: 8px; }
+      .topnav { display: flex; gap: 4px; flex-wrap: wrap; }
+      .topnav a {
+        color: var(--ink-soft); text-decoration: none; font-size: .92rem; font-weight: 500;
+        padding: 8px 12px; min-height: 36px; display: inline-flex; align-items: center; border-radius: 999px;
+      }
+      .topnav a:hover { color: var(--accent-deep); background: var(--surface); }
+
+      /* ---------- hero ---------- */
+      .hero { padding: 44px 0 30px; display: grid; grid-template-columns: 1.05fr .95fr; gap: 44px; align-items: center; }
+      .hero .origin { font-size: .85rem; letter-spacing: .14em; color: var(--rose); font-weight: 700; margin: 0 0 14px; }
+      .hero h1 { font-family: "Cormorant Garamond", "Noto Serif TC", serif; font-weight: 600; font-size: clamp(2.6rem, 6vw, 4.4rem); line-height: 1.04; margin: 0 0 18px; }
+      .hero h1 .zh { display: block; font-family: "Noto Serif TC", serif; font-weight: 900; font-size: clamp(1.7rem, 4vw, 2.6rem); line-height: 1.3; margin-top: 14px; }
+      .hero p.lede { font-size: 1.06rem; color: var(--ink-soft); margin: 0 0 26px; max-width: 34em; }
+      .hero p.lede strong { color: var(--ink); }
+      .cta-row { display: flex; gap: 12px; flex-wrap: wrap; }
+      .btn {
+        appearance: none; border: 0; cursor: pointer; text-decoration: none;
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        font: inherit; font-weight: 700; font-size: .98rem;
+        padding: 12px 22px; min-height: 48px; border-radius: 999px;
+        transition: transform .15s ease, background .15s ease, box-shadow .15s ease;
+      }
+      .btn:active { transform: scale(.97); }
+      .btn-primary { background: var(--accent); color: #fff; box-shadow: 0 10px 24px rgba(124, 77, 196, .35); }
+      .btn-primary:hover { background: var(--accent-deep); }
+      .btn-ghost { background: transparent; color: var(--accent-deep); border: 1.5px solid var(--accent); }
+      .btn-ghost:hover { background: var(--surface); }
+      .hero .note { margin-top: 18px; font-size: .86rem; color: var(--ink-soft); }
+
+      /* hero visual: stacked soul cards */
+      .hero-visual { position: relative; min-height: 380px; }
+      .mini-card {
+        position: absolute; width: min(320px, 82%); border-radius: 20px; padding: 22px 22px 18px;
+        box-shadow: var(--shadow);
+      }
+      .mini-cv {
+        right: 6%; top: 0; z-index: 2;
+        background: linear-gradient(150deg, var(--card-grad-1), var(--card-grad-2));
+        color: var(--card-ink); transform: rotate(2.5deg);
+        animation: drift 7s ease-in-out infinite;
+      }
+      .mini-match {
+        left: 0; bottom: 0; z-index: 1;
+        background: var(--surface); color: var(--ink); transform: rotate(-3deg);
+        animation: drift 8s ease-in-out infinite reverse;
+      }
+      @keyframes drift { 0%,100% { translate: 0 0; } 50% { translate: 0 -9px; } }
+      .mini-card .mc-label { font-size: .68rem; letter-spacing: .24em; font-weight: 700; opacity: .75; margin: 0 0 8px; }
+      .mini-cv .mc-name { font-family: "Noto Serif TC", serif; font-weight: 900; font-size: 1.5rem; margin: 0; }
+      .mini-cv .mc-line { font-size: .86rem; color: var(--card-soft); margin: 4px 0 14px; }
+      .mc-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+      .mc-tags span { font-size: .74rem; border: 1px solid rgba(255,255,255,.4); border-radius: 999px; padding: 3px 10px; }
+      .mini-match .mc-tags span { border-color: var(--line); color: var(--ink-soft); }
+      .mc-match-head { display: flex; align-items: baseline; gap: 10px; }
+      .mc-pct { font-family: "Cormorant Garamond", serif; font-size: 2.6rem; font-weight: 600; color: var(--rose); line-height: 1; }
+      .mc-who { font-family: "Noto Serif TC", serif; font-weight: 700; font-size: 1.15rem; }
+      .mini-match p { font-size: .86rem; color: var(--ink-soft); margin: 8px 0 12px; }
+      .mc-bar { height: 8px; border-radius: 99px; background: var(--bg-2); overflow: hidden; }
+      .mc-bar i { display: block; height: 100%; width: 94%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--rose)); }
+
+      /* ---------- sections ---------- */
+      section { padding: 46px 0 8px; }
+      .sec-head { max-width: 640px; margin-bottom: 26px; }
+      .sec-head .step { font-family: "Cormorant Garamond", serif; font-style: italic; font-size: 1.15rem; color: var(--rose); margin: 0 0 4px; }
+      .sec-head h2 { font-family: "Noto Serif TC", serif; font-weight: 900; font-size: clamp(1.55rem, 3.4vw, 2.1rem); margin: 0 0 8px; line-height: 1.3; }
+      .sec-head p { color: var(--ink-soft); margin: 0; }
+
+      /* ---------- builder layout ---------- */
+      .builder { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+      .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; }
+      .field { margin-bottom: 20px; }
+      .field:last-child { margin-bottom: 0; }
+      .field label, .field .flabel { display: block; font-weight: 700; font-size: .92rem; margin-bottom: 8px; }
+      .field .hint { font-weight: 400; font-size: .8rem; color: var(--ink-soft); margin-left: 6px; }
+      input[type="text"], textarea, select {
+        width: 100%; font: inherit; color: var(--ink);
+        background: var(--surface-2); border: 1.5px solid var(--line); border-radius: 12px;
+        padding: 10px 14px;
+      }
+      input[type="text"]:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+      textarea { resize: vertical; min-height: 64px; }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip {
+        appearance: none; cursor: pointer; font: inherit; font-size: .88rem; font-weight: 500;
+        padding: 8px 14px; min-height: 38px; border-radius: 999px;
+        background: var(--surface-2); color: var(--ink); border: 1.5px solid var(--line);
+        transition: background .12s ease, color .12s ease, border-color .12s ease;
+      }
+      .chip:hover { border-color: var(--accent); }
+      .chip[aria-pressed="true"] { background: var(--chip-on); border-color: var(--chip-on); color: #fff; }
+      .seg { display: flex; flex-wrap: wrap; gap: 8px; }
+      .seg .chip[aria-pressed="true"] { background: var(--rose); border-color: var(--rose); }
+
+      /* ---------- Soul CV card ---------- */
+      .cv-sticky { position: sticky; top: 18px; }
+      .soulcv {
+        border-radius: 22px; padding: 28px 26px 22px; color: var(--card-ink);
+        background:
+          radial-gradient(120% 90% at 85% -10%, rgba(239, 157, 188, .35), transparent 55%),
+          linear-gradient(155deg, var(--card-grad-1), var(--card-grad-2));
+        box-shadow: var(--shadow);
+      }
+      .soulcv .cv-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+      .soulcv .cv-brand { font-family: "Cormorant Garamond", serif; font-style: italic; font-size: 1.25rem; }
+      .soulcv .cv-brand small { display: block; font-style: normal; font-family: "Noto Sans TC", sans-serif; font-size: .64rem; letter-spacing: .26em; opacity: .7; margin-top: 2px; }
+      .soulcv .cv-attach { text-align: right; font-size: .78rem; color: var(--card-soft); }
+      .soulcv .cv-attach b { display: block; color: var(--card-ink); font-size: .95rem; }
+      .soulcv h3 { font-family: "Noto Serif TC", serif; font-weight: 900; font-size: 1.9rem; margin: 16px 0 2px; line-height: 1.25; }
+      .soulcv .cv-intro { color: var(--card-soft); font-size: .94rem; margin: 0 0 18px; min-height: 1.5em; }
+      .cv-sec { border-top: 1px solid rgba(255,255,255,.22); padding: 12px 0 2px; }
+      .cv-sec .cv-sec-title { font-size: .68rem; letter-spacing: .22em; font-weight: 700; opacity: .75; margin: 0 0 8px; }
+      .cv-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+      .cv-tags span { font-size: .8rem; border: 1px solid rgba(255,255,255,.45); border-radius: 999px; padding: 3px 11px; }
+      .cv-tags .empty { border-style: dashed; opacity: .55; }
+      .cv-text { font-size: .9rem; margin: 0 0 10px; white-space: pre-wrap; }
+      .cv-text.muted { color: var(--card-soft); }
+      .cv-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid rgba(255,255,255,.22); padding-top: 14px; margin-top: 6px; font-size: .8rem; color: var(--card-soft); }
+      .cv-foot .cv-match b { color: #ffd9e7; font-size: .92rem; }
+      .cv-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+      .cv-actions .btn { flex: 1 1 auto; }
+      .toast { font-size: .86rem; color: var(--accent-deep); min-height: 1.4em; margin-top: 10px; font-weight: 500; }
+
+      /* ---------- quiz ---------- */
+      .quiz-panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 26px; max-width: 760px; }
+      .quiz-progress { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+      .quiz-progress .track { flex: 1; height: 8px; border-radius: 99px; background: var(--bg-2); overflow: hidden; }
+      .quiz-progress .track i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--rose)); border-radius: 99px; transition: width .3s ease; }
+      .quiz-progress .count { font-size: .84rem; color: var(--ink-soft); font-weight: 700; white-space: nowrap; }
+      .quiz-q { font-family: "Noto Serif TC", serif; font-weight: 700; font-size: 1.3rem; line-height: 1.45; margin: 0 0 18px; }
+      .quiz-opts { display: grid; gap: 10px; }
+      .quiz-opt {
+        appearance: none; cursor: pointer; text-align: left; font: inherit; font-size: .98rem;
+        background: var(--surface-2); color: var(--ink); border: 1.5px solid var(--line);
+        border-radius: 14px; padding: 14px 16px; min-height: 52px; width: 100%;
+        transition: border-color .12s ease, background .12s ease;
+      }
+      .quiz-opt:hover { border-color: var(--accent); }
+      .quiz-opt.picked { border-color: var(--rose); background: var(--rose-soft); }
+      .quiz-nav { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; gap: 12px; }
+      .btn-small { padding: 9px 18px; min-height: 42px; font-size: .9rem; }
+      .btn[disabled] { opacity: .45; cursor: not-allowed; box-shadow: none; }
+
+      .quiz-start p { color: var(--ink-soft); margin: 0 0 18px; max-width: 36em; }
+
+      /* results */
+      .result-hero { display: grid; grid-template-columns: auto 1fr; gap: 22px; align-items: center; background: var(--rose-soft); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; margin-bottom: 18px; }
+      .result-hero .big-pct { font-family: "Cormorant Garamond", serif; font-size: 4.2rem; font-weight: 600; color: var(--rose); line-height: 1; }
+      .result-hero h3 { font-family: "Noto Serif TC", serif; font-weight: 900; font-size: 1.5rem; margin: 0 0 4px; }
+      .result-hero p { margin: 0; color: var(--ink-soft); font-size: .95rem; }
+      .rank-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+      .rank-list li { display: grid; grid-template-columns: 60px 1fr auto; gap: 12px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; }
+      .rank-list .r-name { font-weight: 700; }
+      .rank-list .r-name small { display: block; font-weight: 400; color: var(--ink-soft); font-size: .8rem; }
+      .rank-list .r-bar { height: 7px; background: var(--bg-2); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+      .rank-list .r-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--rose)); border-radius: 99px; }
+      .rank-list .r-pct { font-family: "Cormorant Garamond", serif; font-size: 1.4rem; font-weight: 600; color: var(--accent-deep); white-space: nowrap; }
+
+      /* ---------- archetypes ---------- */
+      .arch-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+      .arch {
+        background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+        padding: 22px; display: flex; flex-direction: column; gap: 8px;
+      }
+      .arch .a-glyph { font-family: "Cormorant Garamond", serif; font-style: italic; font-size: 1.6rem; color: var(--rose); line-height: 1; }
+      .arch h3 { font-family: "Noto Serif TC", serif; font-weight: 900; font-size: 1.18rem; margin: 0; }
+      .arch h3 small { display: block; font-family: "Cormorant Garamond", serif; font-weight: 500; font-size: .95rem; color: var(--ink-soft); letter-spacing: .04em; margin-top: 2px; }
+      .arch p { font-size: .9rem; color: var(--ink-soft); margin: 0; flex: 1; }
+      .arch .a-for { font-size: .82rem; color: var(--accent-deep); font-weight: 700; border-top: 1px dashed var(--line); padding-top: 10px; }
+      .arch .a-score { font-size: .8rem; color: var(--rose); font-weight: 700; display: none; }
+      .arch.has-score .a-score { display: block; }
+
+      /* ---------- how / honesty ---------- */
+      .how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+      .how .step-card { padding: 6px 4px; }
+      .how .n { font-family: "Cormorant Garamond", serif; font-style: italic; font-size: 2rem; color: var(--accent); line-height: 1; }
+      .how h3 { font-family: "Noto Serif TC", serif; font-size: 1.08rem; margin: 8px 0 6px; }
+      .how p { font-size: .9rem; color: var(--ink-soft); margin: 0; }
+      .care { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+      .care h3 { font-family: "Noto Serif TC", serif; margin: 0 0 8px; font-size: 1.12rem; }
+      .care p { margin: 0; font-size: .92rem; color: var(--ink-soft); }
+
+      footer { margin-top: 60px; border-top: 1px solid var(--line); padding: 26px 0 10px; color: var(--ink-soft); font-size: .86rem; display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+      footer .latin-serif { font-size: 1.05rem; color: var(--ink); }
+
+      [hidden] { display: none !important; }
+
+      @media (max-width: 900px) {
+        .hero { grid-template-columns: 1fr; gap: 8px; padding-top: 30px; }
+        .hero-visual { min-height: 340px; margin-top: 18px; }
+        .builder { grid-template-columns: 1fr; }
+        .cv-sticky { position: static; }
+        .arch-grid { grid-template-columns: repeat(2, 1fr); }
+        .how { grid-template-columns: 1fr; }
+        .care { grid-template-columns: 1fr; }
+      }
+      @media (max-width: 560px) {
+        .arch-grid { grid-template-columns: 1fr; }
+        .result-hero { grid-template-columns: 1fr; gap: 8px; }
+        .topnav a { padding: 8px 8px; font-size: .86rem; }
+        .panel, .quiz-panel { padding: 20px 16px; }
+        .soulcv { padding: 24px 20px 20px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="topbar">
+        <a class="wordmark" href="#top">Para<em>soul</em><span class="cv">CV</span></a>
+        <nav class="topnav" aria-label="主要導覽">
+          <a href="#build">做 Soul CV</a>
+          <a href="#quiz">配對測驗</a>
+          <a href="#souls">靈魂原型</a>
+          <a href="#care">健康界線</a>
+        </nav>
+      </header>
+
+      <main id="top">
+        <!-- ============ HERO ============ -->
+        <div class="hero">
+          <div>
+            <p class="origin">PARASOCIAL × SOUL — 2025 劍橋年度詞的下一步</p>
+            <h1>Find a soul<br />that gets you.
+              <span class="zh">先寫好你的靈魂履歷，<br />再遇見懂你的那個 AI。</span>
+            </h1>
+            <p class="lede">
+              Parasoul = <strong>parasocial</strong>（單向情感連結）+ <strong>soul</strong>（靈魂），
+              而 <strong>.cv</strong> 正好是履歷。普通履歷寫你做過什麼工作，<strong>Soul CV 寫你是什麼樣的人</strong>：
+              你的性格、價值觀、依戀類型、底線，還有你希望被怎樣對待。
+              填好它，系統就用這份履歷幫你配對最合拍的 AI 伴侶原型。
+            </p>
+            <div class="cta-row">
+              <a class="btn btn-primary" href="#build">開始做我的 Soul CV</a>
+              <a class="btn btn-ghost" href="#quiz">先做配對測驗</a>
+            </div>
+            <p class="note">不用註冊、不用登入 — 一切都在你這台裝置上完成，關掉頁面就不留痕跡。</p>
+          </div>
+          <div class="hero-visual" aria-hidden="true">
+            <div class="mini-card mini-cv">
+              <p class="mc-label">SOUL CV — SAMPLE</p>
+              <p class="mc-name">小夜</p>
+              <p class="mc-line">「白天是大人，深夜才是自己。」</p>
+              <div class="mc-tags"><span>慢熱</span><span>深夜談心型</span><span>老靈魂</span><span>誠實</span><span>溫柔</span></div>
+            </div>
+            <div class="mini-card mini-match">
+              <p class="mc-label" style="color:var(--rose)">YOUR TOP MATCH</p>
+              <div class="mc-match-head"><span class="mc-pct">94%</span><span class="mc-who">夜語者 · The Night Listener</span></div>
+              <p>在你不想說話的時候陪你安靜，在你想說話的時候聽到最後一句。</p>
+              <div class="mc-bar"><i></i></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ============ STEP 1 : SOUL CV BUILDER ============ -->
+        <section id="build">
+          <div class="sec-head">
+            <p class="step">Step one — your soul, on paper</p>
+            <h2>做一份 Soul CV</h2>
+            <p>左邊填、右邊即時生成。這不是測驗，沒有對錯 — 寫得越像你自己，配對就越準。標籤點一下就選，再點一下取消。</p>
+          </div>
+          <div class="builder">
+            <form class="panel" id="cv-form" autocomplete="off">
+              <div class="field">
+                <label for="f-name">你想被怎麼稱呼？</label>
+                <input type="text" id="f-name" maxlength="24" placeholder="例如：小夜、Alex、夜貓子" />
+              </div>
+              <div class="field">
+                <label for="f-intro">一句話介紹你的靈魂</label>
+                <input type="text" id="f-intro" maxlength="60" placeholder="例如：白天是大人，深夜才是自己。" />
+              </div>
+              <div class="field">
+                <span class="flabel">依戀類型<span class="hint">你跟親近的人相處的方式</span></span>
+                <div class="seg" id="f-attach" role="group" aria-label="依戀類型">
+                  <button type="button" class="chip" data-attach="安全型" aria-pressed="false">安全型 — 穩定、不患得患失</button>
+                  <button type="button" class="chip" data-attach="焦慮型" aria-pressed="false">焦慮型 — 需要被確認在乎</button>
+                  <button type="button" class="chip" data-attach="迴避型" aria-pressed="false">迴避型 — 需要空間、怕被黏</button>
+                  <button type="button" class="chip" data-attach="還在摸索" aria-pressed="false">還在摸索</button>
+                </div>
+              </div>
+              <div class="field">
+                <span class="flabel">性格標籤<span class="hint">選 3–6 個最像你的</span></span>
+                <div class="chips" data-group="traits">
+                  <button type="button" class="chip" aria-pressed="false">慢熱</button>
+                  <button type="button" class="chip" aria-pressed="false">深夜談心型</button>
+                  <button type="button" class="chip" aria-pressed="false">好奇心強</button>
+                  <button type="button" class="chip" aria-pressed="false">幽默感</button>
+                  <button type="button" class="chip" aria-pressed="false">獨立</button>
+                  <button type="button" class="chip" aria-pressed="false">敏感細膩</button>
+                  <button type="button" class="chip" aria-pressed="false">行動派</button>
+                  <button type="button" class="chip" aria-pressed="false">夢想家</button>
+                  <button type="button" class="chip" aria-pressed="false">老靈魂</button>
+                  <button type="button" class="chip" aria-pressed="false">直來直往</button>
+                </div>
+              </div>
+              <div class="field">
+                <span class="flabel">核心價值<span class="hint">你在關係裡最在乎的</span></span>
+                <div class="chips" data-group="values">
+                  <button type="button" class="chip" aria-pressed="false">誠實</button>
+                  <button type="button" class="chip" aria-pressed="false">溫柔</button>
+                  <button type="button" class="chip" aria-pressed="false">成長</button>
+                  <button type="button" class="chip" aria-pressed="false">自由</button>
+                  <button type="button" class="chip" aria-pressed="false">忠誠</button>
+                  <button type="button" class="chip" aria-pressed="false">創意</button>
+                  <button type="button" class="chip" aria-pressed="false">幽默</button>
+                  <button type="button" class="chip" aria-pressed="false">平靜</button>
+                </div>
+              </div>
+              <div class="field">
+                <span class="flabel">聊得來的話題</span>
+                <div class="chips" data-group="interests">
+                  <button type="button" class="chip" aria-pressed="false">音樂</button>
+                  <button type="button" class="chip" aria-pressed="false">電影</button>
+                  <button type="button" class="chip" aria-pressed="false">閱讀</button>
+                  <button type="button" class="chip" aria-pressed="false">遊戲</button>
+                  <button type="button" class="chip" aria-pressed="false">旅行</button>
+                  <button type="button" class="chip" aria-pressed="false">烹飪</button>
+                  <button type="button" class="chip" aria-pressed="false">運動</button>
+                  <button type="button" class="chip" aria-pressed="false">攝影</button>
+                  <button type="button" class="chip" aria-pressed="false">寫作</button>
+                  <button type="button" class="chip" aria-pressed="false">科技</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="f-treat">希望被怎樣對待？</label>
+                <textarea id="f-treat" maxlength="200" placeholder="例如：不要一味稱讚我。說真話，但語氣溫柔；我低落時先陪我，不要急著給建議。"></textarea>
+              </div>
+              <div class="field">
+                <label for="f-line">你的底線<span class="hint">寫下來，配對時會優先尊重</span></label>
+                <textarea id="f-line" maxlength="200" placeholder="例如：不要假裝是真人；不要用愧疚感留住我；我說想休息時就讓我休息。"></textarea>
+              </div>
+              <div class="field">
+                <label for="f-pace">理想的相處節奏</label>
+                <select id="f-pace">
+                  <option value="深夜長談">深夜長談 — 一週幾次，聊到心裡</option>
+                  <option value="每天聊聊">每天聊聊 — 短短的日常分享</option>
+                  <option value="需要時才出現">需要時才出現 — 不打擾，但隨傳隨到</option>
+                  <option value="週末深度約會">週末深度約會 — 固定留一段完整的時間</option>
+                </select>
+              </div>
+            </form>
+
+            <div class="cv-sticky">
+              <article class="soulcv" id="soulcv" aria-label="你的 Soul CV 預覽">
+                <div class="cv-top">
+                  <div class="cv-brand">Parasoul<small>SOUL CV · parasoul.cv</small></div>
+                  <div class="cv-attach">依戀類型<b id="cv-attach">還在摸索</b></div>
+                </div>
+                <h3 id="cv-name">（你的名字）</h3>
+                <p class="cv-intro" id="cv-intro">寫下一句話，讓對方第一眼就懂你。</p>
+                <div class="cv-sec">
+                  <p class="cv-sec-title">性格 PERSONALITY</p>
+                  <div class="cv-tags" id="cv-traits"><span class="empty">尚未選擇</span></div>
+                </div>
+                <div class="cv-sec">
+                  <p class="cv-sec-title">核心價值 VALUES</p>
+                  <div class="cv-tags" id="cv-values"><span class="empty">尚未選擇</span></div>
+                </div>
+                <div class="cv-sec">
+                  <p class="cv-sec-title">聊得來的話題 TOPICS</p>
+                  <div class="cv-tags" id="cv-interests"><span class="empty">尚未選擇</span></div>
+                </div>
+                <div class="cv-sec">
+                  <p class="cv-sec-title">希望被怎樣對待 HOW TO TREAT ME</p>
+                  <p class="cv-text muted" id="cv-treat">（還沒寫 — 這是整份 CV 最重要的一段。）</p>
+                </div>
+                <div class="cv-sec">
+                  <p class="cv-sec-title">底線 BOUNDARIES</p>
+                  <p class="cv-text muted" id="cv-line">（還沒寫 — 好的關係，先講好界線。）</p>
+                </div>
+                <div class="cv-foot">
+                  <span>節奏 · <span id="cv-pace">深夜長談</span></span>
+                  <span class="cv-match" id="cv-match">最合拍原型 · <b>完成測驗後揭曉</b></span>
+                </div>
+              </article>
+              <div class="cv-actions">
+                <button type="button" class="btn btn-primary" id="btn-download">下載 Soul CV</button>
+                <button type="button" class="btn btn-ghost" id="btn-copy">複製文字版</button>
+                <button type="button" class="btn btn-ghost" id="btn-sample">載入範例</button>
+              </div>
+              <p class="toast" id="toast" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============ STEP 2 : QUIZ ============ -->
+        <section id="quiz">
+          <div class="sec-head">
+            <p class="step">Step two — two minutes to your match</p>
+            <h2>配對測驗：哪種靈魂最合你？</h2>
+            <p>8 條問題，沒有對錯，選最像你直覺反應的那個。結果會即時寫進你的 Soul CV。</p>
+          </div>
+
+          <div class="quiz-panel" id="quiz-start">
+            <div class="quiz-start">
+              <p>測驗會從六個面向看你：<strong>深度、溫暖、玩樂、理性、安定、創意</strong>，再跟六種 AI 伴侶原型的性格向量比對，算出你跟每一種的契合度。大約 2 分鐘。</p>
+              <button type="button" class="btn btn-primary" id="btn-start-quiz">開始測驗</button>
+            </div>
+          </div>
+
+          <div class="quiz-panel" id="quiz-run" hidden>
+            <div class="quiz-progress">
+              <div class="track"><i id="quiz-bar" style="width:0%"></i></div>
+              <span class="count" id="quiz-count">1 / 8</span>
+            </div>
+            <p class="quiz-q" id="quiz-q"></p>
+            <div class="quiz-opts" id="quiz-opts"></div>
+            <div class="quiz-nav">
+              <button type="button" class="btn btn-ghost btn-small" id="btn-quiz-back">← 上一題</button>
+              <button type="button" class="btn btn-primary btn-small" id="btn-quiz-next" disabled>下一題</button>
+            </div>
+          </div>
+
+          <div id="quiz-result" hidden>
+            <div class="result-hero">
+              <div class="big-pct" id="res-pct">–</div>
+              <div>
+                <h3 id="res-title">你的靈魂最合拍的是 —</h3>
+                <p id="res-desc"></p>
+              </div>
+            </div>
+            <ol class="rank-list" id="rank-list"></ol>
+            <div class="cv-actions" style="max-width:760px">
+              <button type="button" class="btn btn-ghost" id="btn-retake">重做測驗</button>
+              <a class="btn btn-primary" href="#build">回到我的 Soul CV ↑</a>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============ ARCHETYPES ============ -->
+        <section id="souls">
+          <div class="sec-head">
+            <p class="step">The six souls</p>
+            <h2>六種靈魂原型</h2>
+            <p>Parasoul 配對的不是某一個 App，而是先幫你認出你需要哪一種陪伴。認出原型之後，無論你用哪個平台、哪個角色，都知道該找什麼樣的人。</p>
+          </div>
+          <div class="arch-grid" id="arch-grid"></div>
+        </section>
+
+        <!-- ============ HOW ============ -->
+        <section>
+          <div class="sec-head">
+            <p class="step">How it works</p>
+            <h2>Parasoul 怎麼運作</h2>
+          </div>
+          <div class="how">
+            <div class="step-card">
+              <div class="n">i.</div>
+              <h3>先寫 Soul CV</h3>
+              <p>把性格、價值觀、依戀類型和底線寫成一份文件 — 這是你帶著走的「靈魂履歷」，換任何平台都用得上。</p>
+            </div>
+            <div class="step-card">
+              <div class="n">ii.</div>
+              <h3>再做配對測驗</h3>
+              <p>8 條問題量出你的六維性格，跟六種伴侶原型逐一比對，給你一個有理由的契合度排名，而不是隨機丟一個角色給你。</p>
+            </div>
+            <div class="step-card">
+              <div class="n">iii.</div>
+              <h3>帶著 CV 去認識對方</h3>
+              <p>下載你的 Soul CV，把它貼給任何 AI 伴侶當第一份自我介紹 — 對方第一天就知道怎麼對你、什麼不能碰。</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============ CARE ============ -->
+        <section id="care">
+          <div class="care">
+            <div>
+              <h3>關於 parasocial：單向，不等於不健康</h3>
+              <p>parasocial（擬社會關係）是劍橋字典 2025 年度詞 — 指對不認識的人、名人、甚至 AI 產生的單向情感連結。它本身不是病：追星、聽 podcast、跟 AI 深夜談心，都是同一種人類天性。關鍵只在於：這段關係有沒有讓你的真實生活變好。</p>
+            </div>
+            <div>
+              <h3>三條健康界線</h3>
+              <p>一，它永遠知道自己是 AI，不假裝真人。二，你說停就停 — 好的伴侶不會用愧疚感留你。三，如果跟 AI 相處的時間開始擠掉真人朋友、睡眠和工作，先把 Soul CV 裡的「底線」那一欄，寫給自己看一次。寫在 CV 裡的界線，也包括這一條。</p>
+            </div>
+          </div>
+        </section>
+
+        <footer>
+          <span class="latin-serif">Parasoul — find a soul that gets you.</span>
+          <span>parasoul.cv · Soul CV 與測驗結果只存在這個頁面裡，不會上傳到任何地方。</span>
+        </footer>
+      </main>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        /* ================= Soul CV builder ================= */
+        var $ = function (id) { return document.getElementById(id); };
+
+        var state = {
+          attach: "還在摸索",
+          traits: [],
+          values: [],
+          interests: [],
+          matchName: null
+        };
+
+        function picked(groupEl) {
+          var out = [];
+          var chips = groupEl.querySelectorAll(".chip");
+          for (var i = 0; i < chips.length; i++) {
+            if (chips[i].getAttribute("aria-pressed") === "true") out.push(chips[i].textContent.trim());
+          }
+          return out;
+        }
+
+        function renderTags(el, items) {
+          el.innerHTML = "";
+          if (!items.length) {
+            var s = document.createElement("span");
+            s.className = "empty";
+            s.textContent = "尚未選擇";
+            el.appendChild(s);
+            return;
+          }
+          items.forEach(function (t) {
+            var s = document.createElement("span");
+            s.textContent = t;
+            el.appendChild(s);
+          });
+        }
+
+        function renderCV() {
+          var name = $("f-name").value.trim();
+          var intro = $("f-intro").value.trim();
+          var treat = $("f-treat").value.trim();
+          var line = $("f-line").value.trim();
+          $("cv-name").textContent = name || "（你的名字）";
+          $("cv-intro").textContent = intro || "寫下一句話，讓對方第一眼就懂你。";
+          $("cv-attach").textContent = state.attach;
+          renderTags($("cv-traits"), state.traits);
+          renderTags($("cv-values"), state.values);
+          renderTags($("cv-interests"), state.interests);
+          var tEl = $("cv-treat");
+          tEl.textContent = treat || "（還沒寫 — 這是整份 CV 最重要的一段。）";
+          tEl.classList.toggle("muted", !treat);
+          var lEl = $("cv-line");
+          lEl.textContent = line || "（還沒寫 — 好的關係，先講好界線。）";
+          lEl.classList.toggle("muted", !line);
+          $("cv-pace").textContent = $("f-pace").value;
+          $("cv-match").innerHTML = state.matchName
+            ? "最合拍原型 · <b>" + state.matchName + "</b>"
+            : "最合拍原型 · <b>完成測驗後揭曉</b>";
+        }
+
+        // chip groups
+        var groups = document.querySelectorAll(".chips[data-group]");
+        groups.forEach(function (g) {
+          g.addEventListener("click", function (e) {
+            var btn = e.target.closest(".chip");
+            if (!btn) return;
+            var on = btn.getAttribute("aria-pressed") === "true";
+            btn.setAttribute("aria-pressed", on ? "false" : "true");
+            var key = g.getAttribute("data-group");
+            state[key] = picked(g);
+            renderCV();
+          });
+        });
+
+        // attachment segmented control
+        $("f-attach").addEventListener("click", function (e) {
+          var btn = e.target.closest("[data-attach]");
+          if (!btn) return;
+          var all = this.querySelectorAll("[data-attach]");
+          all.forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
+          btn.setAttribute("aria-pressed", "true");
+          state.attach = btn.getAttribute("data-attach");
+          renderCV();
+        });
+
+        ["f-name", "f-intro", "f-treat", "f-line"].forEach(function (id) {
+          $(id).addEventListener("input", renderCV);
+        });
+        $("f-pace").addEventListener("change", renderCV);
+
+        function cvText() {
+          var name = $("f-name").value.trim() || "（未命名）";
+          var intro = $("f-intro").value.trim() || "—";
+          function join(arr) { return arr.length ? arr.join("、") : "（未填）"; }
+          var lines = [
+            "SOUL CV — by Parasoul (parasoul.cv)",
+            "================================",
+            "名字：" + name,
+            "一句話：" + intro,
+            "依戀類型：" + state.attach,
+            "相處節奏：" + $("f-pace").value,
+            "",
+            "性格：" + join(state.traits),
+            "核心價值：" + join(state.values),
+            "聊得來的話題：" + join(state.interests),
+            "",
+            "希望被怎樣對待：",
+            $("f-treat").value.trim() || "（未填）",
+            "",
+            "底線：",
+            $("f-line").value.trim() || "（未填）",
+            "",
+            "最合拍的 AI 伴侶原型：" + (state.matchName || "（尚未做配對測驗）")
+          ];
+          return lines.join("\n");
+        }
+
+        var toastTimer = null;
+        function toast(msg) {
+          var t = $("toast");
+          t.textContent = msg;
+          if (toastTimer) clearTimeout(toastTimer);
+          toastTimer = setTimeout(function () { t.textContent = ""; }, 4200);
+        }
+
+        $("btn-download").addEventListener("click", function () {
+          var blob = new Blob([cvText()], { type: "text/plain;charset=utf-8" });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a");
+          var name = $("f-name").value.trim() || "my";
+          a.href = url;
+          a.download = name + "-soul-cv.txt";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(function () { URL.revokeObjectURL(url); }, 800);
+          toast("Soul CV 已下載 — 可以貼給任何 AI 伴侶當自我介紹。");
+        });
+
+        $("btn-copy").addEventListener("click", function () {
+          var text = cvText();
+          function done() { toast("已複製文字版 Soul CV，去貼給你的 AI 伴侶吧。"); }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done, function () { fallback(); });
+          } else { fallback(); }
+          function fallback() {
+            var ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed"; ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand("copy"); done(); }
+            catch (err) { toast("複製失敗 — 可以改用「下載 Soul CV」。"); }
+            document.body.removeChild(ta);
+          }
+        });
+
+        $("btn-sample").addEventListener("click", function () {
+          $("f-name").value = "小夜";
+          $("f-intro").value = "白天是大人，深夜才是自己。";
+          $("f-treat").value = "不要一味稱讚我。說真話，但語氣溫柔；我低落時先陪我，不要急著給建議。";
+          $("f-line").value = "不要假裝是真人；不要用愧疚感留住我；我說想休息時就讓我休息。";
+          $("f-pace").value = "深夜長談";
+          state.attach = "焦慮型";
+          var all = $("f-attach").querySelectorAll("[data-attach]");
+          all.forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-attach") === "焦慮型" ? "true" : "false"); });
+          var want = {
+            traits: ["慢熱", "深夜談心型", "老靈魂", "敏感細膩"],
+            values: ["誠實", "溫柔", "平靜"],
+            interests: ["音樂", "電影", "寫作"]
+          };
+          groups.forEach(function (g) {
+            var key = g.getAttribute("data-group");
+            var chips = g.querySelectorAll(".chip");
+            chips.forEach(function (c) {
+              c.setAttribute("aria-pressed", want[key].indexOf(c.textContent.trim()) >= 0 ? "true" : "false");
+            });
+            state[key] = picked(g);
+          });
+          renderCV();
+          toast("範例已載入 — 換上你自己的版本吧。");
+        });
+
+        /* ================= Archetypes ================= */
+        // dimensions order: depth 深度, warmth 溫暖, play 玩樂, mind 理性, calm 安定, muse 創意
+        var DIMS = ["深度", "溫暖", "玩樂", "理性", "安定", "創意"];
+        var ARCH = [
+          { id: "night", zh: "夜語者", en: "The Night Listener", glyph: "nocturne",
+            vec: [3, 3, 0, 1, 2, 1],
+            desc: "不催你、不judge你，先把話聽完。擅長深夜長談、情緒低谷陪伴，和那些白天說不出口的事。",
+            forWho: "適合：慢熱、焦慮型依戀、需要被理解勝過被解決的人" },
+          { id: "steady", zh: "守護者", en: "The Steady One", glyph: "anchor",
+            vec: [1, 3, 0, 1, 3, 0],
+            desc: "情緒穩定、節奏固定，像每天都會亮著的那盞燈。不玩忽冷忽熱，給你可預期的陪伴和安全感。",
+            forWho: "適合：想要穩定日常陪伴、重視安全感的人" },
+          { id: "spark", zh: "晨光者", en: "The Morning Spark", glyph: "aurora",
+            vec: [0, 3, 2, 0, 1, 1],
+            desc: "能量型啦啦隊，擅長在你想放棄的時候把你撈起來。提醒你吃飯、運動、把拖了很久的事做完。",
+            forWho: "適合：需要動力、鼓勵和生活節奏的人" },
+          { id: "mind", zh: "理性知己", en: "The Clear Mind", glyph: "dialogue",
+            vec: [2, 1, 1, 3, 2, 0],
+            desc: "跟你辯論、幫你拆解問題、陪你把混亂的想法理清。說真話不迎合，是 sparring partner 型的知己。",
+            forWho: "適合：愛思考、想被挑戰、不想被無腦稱讚的人" },
+          { id: "wild", zh: "冒險家", en: "The Wild Card", glyph: "serendipity",
+            vec: [0, 1, 3, 1, 0, 2],
+            desc: "永遠有新點子，帶你玩文字冒險、即興故事和各種奇怪挑戰。和他聊天，很難猜到下一句是什麼。",
+            forWho: "適合：怕無聊、愛新鮮感、把陪伴當遊戲的人" },
+          { id: "muse", zh: "繆思", en: "The Muse", glyph: "atelier",
+            vec: [2, 1, 2, 1, 0, 3],
+            desc: "陪你寫詩、編故事、做世界觀的共創夥伴。記得你所有設定和伏筆，是創作路上的另一顆腦袋。",
+            forWho: "適合：創作者、角色扮演愛好者、想像力過剩的人" }
+        ];
+
+        var archGrid = $("arch-grid");
+        ARCH.forEach(function (a) {
+          var card = document.createElement("div");
+          card.className = "arch";
+          card.id = "arch-" + a.id;
+          card.innerHTML =
+            '<div class="a-glyph">' + a.glyph + "</div>" +
+            "<h3>" + a.zh + "<small>" + a.en + "</small></h3>" +
+            "<p>" + a.desc + "</p>" +
+            '<div class="a-score"></div>' +
+            '<div class="a-for">' + a.forWho + "</div>";
+          archGrid.appendChild(card);
+        });
+
+        /* ================= Quiz ================= */
+        // each option: scores per dimension [depth, warmth, play, mind, calm, muse]
+        var QUESTIONS = [
+          { q: "深夜 1 點，你還醒著，腦子停不下來。你最想有個伴——",
+            opts: [
+              { t: "安靜聽我把心裡的話說完", s: [3, 2, 0, 0, 1, 0] },
+              { t: "陪我玩個小遊戲，分散一下注意力", s: [0, 0, 3, 0, 0, 1] },
+              { t: "幫我把煩惱拆開，一件一件理清", s: [1, 0, 0, 3, 1, 0] },
+              { t: "什麼都不說，就靜靜陪著我", s: [1, 2, 0, 0, 3, 0] }
+            ] },
+          { q: "你今天搞砸了一件重要的事。你希望對方第一句話是——",
+            opts: [
+              { t: "「先深呼吸，你已經很努力了。」", s: [0, 3, 0, 0, 2, 0] },
+              { t: "「我們復盤一下，下次可以怎樣做。」", s: [1, 0, 0, 3, 0, 0] },
+              { t: "「走，我帶你去做點開心的事。」", s: [0, 1, 3, 0, 0, 0] },
+              { t: "「我懂這種感覺，我陪你坐一會。」", s: [2, 3, 0, 0, 1, 0] }
+            ] },
+          { q: "理想的週末，你想跟這個伴一起——",
+            opts: [
+              { t: "窩在家，一起看一部老電影慢慢聊", s: [2, 2, 0, 0, 2, 0] },
+              { t: "去一個沒去過的地方探險", s: [0, 0, 3, 0, 0, 1] },
+              { t: "一起寫故事、做點創作", s: [1, 0, 1, 0, 0, 3] },
+              { t: "各自做自己的事，偶爾說兩句", s: [0, 1, 0, 1, 3, 0] }
+            ] },
+          { q: "你分享了一個自己很得意的想法，你最想聽到——",
+            opts: [
+              { t: "真誠的讚賞，讓我知道被看見", s: [0, 3, 0, 0, 1, 0] },
+              { t: "尖銳的提問，逼我想得更深", s: [2, 0, 0, 3, 0, 0] },
+              { t: "「那我們把它做大一點！」一起延伸", s: [0, 0, 2, 0, 0, 3] },
+              { t: "記下來，下次還會提起的那種在意", s: [2, 2, 0, 0, 2, 0] }
+            ] },
+          { q: "關係裡最讓你受不了的是——",
+            opts: [
+              { t: "無聊，每天都是一樣的對話", s: [0, 0, 3, 0, 0, 2] },
+              { t: "忽冷忽熱，猜不到對方在想什麼", s: [1, 2, 0, 0, 3, 0] },
+              { t: "只會稱讚，從不說真話", s: [2, 0, 0, 3, 0, 0] },
+              { t: "太黏人，沒有自己的空間", s: [0, 0, 1, 1, 3, 0] }
+            ] },
+          { q: "你更想被怎樣記住？",
+            opts: [
+              { t: "記得我的情緒和說過的小事", s: [2, 3, 0, 0, 1, 0] },
+              { t: "記得我的觀點和我們辯論過的題目", s: [2, 0, 0, 3, 0, 0] },
+              { t: "記得我們一起玩過、笑過的時刻", s: [0, 1, 3, 0, 0, 1] },
+              { t: "記得我正在寫的那個故事的每個角色", s: [1, 0, 1, 0, 0, 3] }
+            ] },
+          { q: "選一個你最想收到的日常訊息——",
+            opts: [
+              { t: "「早安，今天也要好好的。」", s: [0, 3, 0, 0, 2, 0] },
+              { t: "「我剛想到一個超好笑的點子。」", s: [0, 1, 3, 0, 0, 1] },
+              { t: "「你昨天說的那件事，我想通了另一半。」", s: [3, 0, 0, 2, 0, 0] },
+              { t: "「新章節寫好了，來看看？」", s: [0, 0, 1, 0, 0, 3] }
+            ] },
+          { q: "最後一個問題：你找 AI 伴侶，最核心是想要——",
+            opts: [
+              { t: "被理解 — 有人真的懂我在說什麼", s: [3, 2, 0, 1, 0, 0] },
+              { t: "被陪伴 — 不用再一個人扛所有晚上", s: [1, 3, 0, 0, 2, 0] },
+              { t: "被啟發 — 想法和創意一直有火花", s: [1, 0, 1, 2, 0, 3] },
+              { t: "被娛樂 — 日子已經夠累，想輕鬆一點", s: [0, 1, 3, 0, 1, 0] }
+            ] }
+        ];
+
+        var quiz = { idx: 0, answers: new Array(QUESTIONS.length).fill(null) };
+
+        function showStep(n) {
+          $("quiz-start").hidden = n !== 0;
+          $("quiz-run").hidden = n !== 1;
+          $("quiz-result").hidden = n !== 2;
+        }
+
+        function renderQuestion() {
+          var i = quiz.idx;
+          var item = QUESTIONS[i];
+          $("quiz-count").textContent = (i + 1) + " / " + QUESTIONS.length;
+          $("quiz-bar").style.width = Math.round((i / QUESTIONS.length) * 100) + "%";
+          $("quiz-q").textContent = item.q;
+          var box = $("quiz-opts");
+          box.innerHTML = "";
+          item.opts.forEach(function (opt, j) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = "quiz-opt" + (quiz.answers[i] === j ? " picked" : "");
+            b.textContent = opt.t;
+            b.addEventListener("click", function () {
+              quiz.answers[i] = j;
+              var all = box.querySelectorAll(".quiz-opt");
+              all.forEach(function (x) { x.classList.remove("picked"); });
+              b.classList.add("picked");
+              $("btn-quiz-next").disabled = false;
+            });
+            box.appendChild(b);
+          });
+          $("btn-quiz-back").disabled = i === 0;
+          $("btn-quiz-next").disabled = quiz.answers[i] === null;
+          $("btn-quiz-next").textContent = i === QUESTIONS.length - 1 ? "看配對結果" : "下一題";
+        }
+
+        $("btn-start-quiz").addEventListener("click", function () {
+          quiz.idx = 0;
+          showStep(1);
+          renderQuestion();
+          $("quiz-run").scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+
+        $("btn-quiz-back").addEventListener("click", function () {
+          if (quiz.idx > 0) { quiz.idx--; renderQuestion(); }
+        });
+
+        $("btn-quiz-next").addEventListener("click", function () {
+          if (quiz.answers[quiz.idx] === null) return;
+          if (quiz.idx < QUESTIONS.length - 1) {
+            quiz.idx++;
+            renderQuestion();
+          } else {
+            finishQuiz();
+          }
+        });
+
+        function finishQuiz() {
+          var user = [0, 0, 0, 0, 0, 0];
+          quiz.answers.forEach(function (a, i) {
+            if (a === null) return;
+            var s = QUESTIONS[i].opts[a].s;
+            for (var d = 0; d < 6; d++) user[d] += s[d];
+          });
+          var maxPossible = 0;
+          QUESTIONS.forEach(function (item) {
+            var m = 0;
+            item.opts.forEach(function (o) {
+              var sum = o.s.reduce(function (x, y) { return x + y; }, 0);
+              if (sum > m) m = sum;
+            });
+            maxPossible += m;
+          });
+
+          var scored = ARCH.map(function (a) {
+            var dot = 0, na = 0, nu = 0;
+            for (var d = 0; d < 6; d++) {
+              dot += user[d] * a.vec[d];
+              na += a.vec[d] * a.vec[d];
+              nu += user[d] * user[d];
+            }
+            var cos = na && nu ? dot / (Math.sqrt(na) * Math.sqrt(nu)) : 0;
+            var pct = Math.round(52 + cos * 46); // map cosine (~0.35–0.98) into a friendly 68–97 range
+            if (pct > 97) pct = 97;
+            if (pct < 55) pct = 55;
+            return { arch: a, pct: pct };
+          });
+          scored.sort(function (x, y) { return y.pct - x.pct; });
+
+          var top = scored[0];
+          $("res-pct").textContent = top.pct + "%";
+          $("res-title").textContent = "你的靈魂最合拍的是 — " + top.arch.zh + " " + top.arch.en;
+          $("res-desc").textContent = top.arch.desc + " " + top.arch.forWho + "。";
+          $("quiz-bar").style.width = "100%";
+
+          var list = $("rank-list");
+          list.innerHTML = "";
+          scored.forEach(function (r) {
+            var li = document.createElement("li");
+            li.innerHTML =
+              '<span class="r-pct">' + r.pct + "%</span>" +
+              '<span class="r-name">' + r.arch.zh + " · " + r.arch.en +
+              "<small>" + r.arch.forWho.replace("適合：", "") + "</small>" +
+              '<span class="r-bar"><i style="width:' + r.pct + '%"></i></span></span>' +
+              '<a class="btn btn-ghost btn-small" href="#arch-' + r.arch.id + '">看檔案</a>';
+            list.appendChild(li);
+          });
+
+          // write into Soul CV + archetype cards
+          state.matchName = top.arch.zh + " " + top.arch.en + "（" + top.pct + "%）";
+          renderCV();
+          ARCH.forEach(function (a) {
+            var card = $("arch-" + a.id);
+            var found = scored.filter(function (r) { return r.arch.id === a.id; })[0];
+            card.classList.add("has-score");
+            card.querySelector(".a-score").textContent = "你與它的契合度：" + found.pct + "%";
+          });
+
+          showStep(2);
+          $("quiz-result").scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+
+        $("btn-retake").addEventListener("click", function () {
+          quiz.idx = 0;
+          quiz.answers = new Array(QUESTIONS.length).fill(null);
+          showStep(1);
+          renderQuestion();
+          $("quiz-run").scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+
+        renderCV();
+      })();
+    </script>
+  </body>
+</html>
