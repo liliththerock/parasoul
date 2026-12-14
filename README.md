@@ -20,6 +20,33 @@ Live idea: `parasoul.cv`
    - Or transfer / change nameservers to Cloudflare's nameservers if you move DNS to Cloudflare
 7. Wait for DNS to propagate, then check `https://parasoul.cv`
 
+## Homepage positioning A/B test (from 2026-12-15)
+
+The hero's one-sentence positioning is split 50/50 (persisted per browser in
+`localStorage` key `parasoul-pos-v1`):
+
+- **A (control, Soul CV-led):** 先寫好你的靈魂履歷，再遇見懂你的那個 AI。
+- **B (challenger, companion-led):** 先懂你，再陪你——為你配對最合拍的 AI 伴侶。
+
+Impressions and hero CTA clicks are counted anonymously as same-origin
+beacon requests, so they show up in Cloudflare request analytics by path —
+no third-party analytics, no personal data, Soul CV/quiz content never leaves
+the device:
+
+- `/__pos/a/view`, `/__pos/b/view` — one per session
+- `/__pos/a/click-build`, `/__pos/b/click-build` — 「開始做我的 Soul CV」
+- `/__pos/a/click-quiz`, `/__pos/b/click-quiz` — 「先做配對測驗」
+
+`?pos=a` / `?pos=b` forces a variant for preview and is not counted.
+
+Reading results: Cloudflare GraphQL Analytics API,
+`httpRequestsAdaptiveGroups` filtered by `clientRequestPath` starting with
+`/__pos/` (counts are sampled/approximate; compare A vs B ratios, not
+absolutes). Primary metric: (click-build + click-quiz) / view per variant.
+At ~290 visits/7 days, wait for at least ~200 views per variant before
+deciding; then keep the winner as static copy and remove the test script
+and beacons.
+
 ## Local preview
 
 Open `index.html` in a browser, or serve the folder:

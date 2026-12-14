@@ -306,8 +306,53 @@
           <div>
             <p class="origin">PARASOCIAL × SOUL — 2025 劍橋年度詞的下一步</p>
             <h1>Find a soul<br />that gets you.
-              <span class="zh">先寫好你的靈魂履歷，<br />再遇見懂你的那個 AI。</span>
+              <span class="zh" id="pos-line">先寫好你的靈魂履歷，<br />再遇見懂你的那個 AI。</span>
             </h1>
+            <script>
+              /* 一句定位 A/B 測試（建議 #36）：A = Soul CV 主導（原版），B = 伴侶配對主導。
+                 50/50 隨機分流並記住版本；曝光與首頁 CTA 點擊只以匿名 beacon
+                 記到同站路徑 /__pos/<a|b>/<view|click-build|click-quiz>，
+                 由 Cloudflare 請求數據按路徑計數，不收集個人資料、不上傳 Soul CV。
+                 ?pos=a 或 ?pos=b 可強制預覽該版，且不計數（供檢查用）。 */
+              (function () {
+                var LINES = {
+                  a: "先寫好你的靈魂履歷，<br />再遇見懂你的那個 AI。",
+                  b: "先懂你，再陪你——<br />為你配對最合拍的 AI 伴侶。"
+                };
+                var forced = new URLSearchParams(location.search).get("pos");
+                var variant = forced === "a" || forced === "b" ? forced : null;
+                if (!variant) {
+                  try { variant = localStorage.getItem("parasoul-pos-v1"); } catch (e) {}
+                  if (variant !== "a" && variant !== "b") {
+                    variant = Math.random() < 0.5 ? "a" : "b";
+                    try { localStorage.setItem("parasoul-pos-v1", variant); } catch (e) {}
+                  }
+                }
+                document.documentElement.dataset.pos = variant;
+                document.getElementById("pos-line").innerHTML = LINES[variant];
+                if (forced || navigator.webdriver) return; // 預覽／自動化不計數
+                function once(key) {
+                  try {
+                    if (sessionStorage.getItem(key)) return false;
+                    sessionStorage.setItem(key, "1");
+                  } catch (e) {}
+                  return true;
+                }
+                function beacon(event) {
+                  var path = "/__pos/" + variant + "/" + event;
+                  if (!(navigator.sendBeacon && navigator.sendBeacon(path))) {
+                    fetch(path, { method: "POST", keepalive: true }).catch(function () {});
+                  }
+                }
+                if (once("parasoul-pos-viewed")) beacon("view");
+                document.addEventListener("click", function (e) {
+                  var el = e.target.closest && e.target.closest("[data-pos-cta]");
+                  if (el && once("parasoul-pos-clicked-" + el.dataset.posCta)) {
+                    beacon("click-" + el.dataset.posCta);
+                  }
+                });
+              })();
+            </script>
             <p class="lede">
               Parasoul = <strong>parasocial</strong>（單向情感連結）+ <strong>soul</strong>（靈魂），
               而 <strong>.cv</strong> 正好是履歷。普通履歷寫你做過什麼工作，<strong>Soul CV 寫你是什麼樣的人</strong>：
@@ -315,10 +360,10 @@
               填好它，系統就用這份履歷幫你配對最合拍的 AI 伴侶原型。
             </p>
             <div class="cta-row">
-              <a class="btn btn-primary" href="#build">開始做我的 Soul CV</a>
-              <a class="btn btn-ghost" href="#quiz">先做配對測驗</a>
+              <a class="btn btn-primary" href="#build" data-pos-cta="build">開始做我的 Soul CV</a>
+              <a class="btn btn-ghost" href="#quiz" data-pos-cta="quiz">先做配對測驗</a>
             </div>
-            <p class="note">不用註冊、不用登入 — 一切都在你這台裝置上完成，關掉頁面就不留痕跡。</p>
+            <p class="note">不用註冊、不用登入 — Soul CV 與測驗只在你這台裝置上完成、不上傳；首頁只匿名計數文案版本與按鈕點擊，幫我們選出更清楚的一句定位。</p>
           </div>
           <div class="hero-visual" aria-hidden="true">
             <div class="mini-card mini-cv">
