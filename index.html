@@ -205,6 +205,7 @@
       .cv-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
       .cv-actions .btn { flex: 1 1 auto; }
       .toast { font-size: .86rem; color: var(--accent-deep); min-height: 1.4em; margin-top: 10px; font-weight: 500; }
+      .share-note { font-size: .82rem; color: var(--ink-soft); margin: 2px 0 0; }
 
       /* ---------- quiz ---------- */
       .quiz-panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 26px; max-width: 760px; }
@@ -503,10 +504,12 @@
                 </div>
               </article>
               <div class="cv-actions">
-                <button type="button" class="btn btn-primary" id="btn-download">下載 Soul CV</button>
+                <button type="button" class="btn btn-primary" id="btn-share" aria-label="生成 1080×1350 分享圖">生成分享圖</button>
+                <button type="button" class="btn btn-ghost" id="btn-download">下載 Soul CV</button>
                 <button type="button" class="btn btn-ghost" id="btn-copy">複製文字版</button>
                 <button type="button" class="btn btn-ghost" id="btn-sample">載入範例</button>
               </div>
+              <p class="share-note">分享圖 1080×1350，只含名字、一句靈魂介紹、標籤與最合拍原型，不含底線等私人內容；全在本機生成、不上傳。</p>
               <p class="toast" id="toast" role="status" aria-live="polite"></p>
             </div>
           </div>
@@ -550,9 +553,11 @@
             </div>
             <ol class="rank-list" id="rank-list"></ol>
             <div class="cv-actions" style="max-width:760px">
+              <button type="button" class="btn btn-primary" id="btn-share-result" aria-label="生成 1080×1350 分享圖">生成分享圖</button>
+              <a class="btn btn-ghost" href="#build">回到我的 Soul CV ↑</a>
               <button type="button" class="btn btn-ghost" id="btn-retake">重做測驗</button>
-              <a class="btn btn-primary" href="#build">回到我的 Soul CV ↑</a>
             </div>
+            <p class="toast" id="toast-result" role="status" aria-live="polite"></p>
           </div>
         </section>
 
@@ -624,7 +629,8 @@
           traits: [],
           values: [],
           interests: [],
-          matchName: null
+          matchName: null,
+          match: null // { zh, en, pct, glyph, desc } — set by finishQuiz, used by the share card
         };
 
         function picked(groupEl) {
@@ -734,10 +740,18 @@
 
         var toastTimer = null;
         function toast(msg) {
-          var t = $("toast");
-          t.textContent = msg;
+          // share buttons live in both the CV panel and the quiz result
+          ["toast", "toast-result"].forEach(function (id) {
+            var t = $(id);
+            if (t) t.textContent = msg;
+          });
           if (toastTimer) clearTimeout(toastTimer);
-          toastTimer = setTimeout(function () { t.textContent = ""; }, 4200);
+          toastTimer = setTimeout(function () {
+            ["toast", "toast-result"].forEach(function (id) {
+              var t = $(id);
+              if (t) t.textContent = "";
+            });
+          }, 4200);
         }
 
         $("btn-download").addEventListener("click", function () {
@@ -771,6 +785,295 @@
             document.body.removeChild(ta);
           }
         });
+
+        /* ================= Share card (suggestion #62) =================
+           One click after finishing the CV / quiz renders a 1080×1350 PNG
+           (archetype + one-line soul intro) entirely on-device via Canvas —
+           nothing is uploaded, and private fields (boundaries, how-to-treat-me)
+           never go on the card. Mobile uses the system share sheet when file
+           sharing is available; otherwise the PNG downloads. */
+        function rr(ctx, x, y, w, h, r) {
+          ctx.beginPath();
+          ctx.moveTo(x + r, y);
+          ctx.arcTo(x + w, y, x + w, y + h, r);
+          ctx.arcTo(x + w, y + h, x, y + h, r);
+          ctx.arcTo(x, y + h, x, y, r);
+          ctx.arcTo(x, y, x + w, y, r);
+          ctx.closePath();
+        }
+
+        // Character-wise wrap (works for CJK without spaces); ellipsises past maxLines.
+        function wrapLines(ctx, text, maxWidth, maxLines) {
+          var lines = [], cur = "";
+          var chars = String(text).split("");
+          for (var i = 0; i < chars.length; i++) {
+            var ch = chars[i];
+            if (ch === "\n") { lines.push(cur); cur = ""; continue; }
+            // closing punctuation never starts a line (it may overflow a touch instead)
+            if (cur && ctx.measureText(cur + ch).width > maxWidth &&
+                "，。、；：？！）」』…·".indexOf(ch) < 0) {
+              lines.push(cur);
+              cur = ch === " " ? "" : ch;
+              if (lines.length === maxLines) break;
+            } else {
+              cur += ch;
+            }
+          }
+          if (lines.length < maxLines && cur) lines.push(cur);
+          var consumed = lines.join("").length;
+          if (consumed < String(text).replace(/\s/g, "").length && lines.length) {
+            var last = lines[lines.length - 1];
+            while (last && ctx.measureText(last + "…").width > maxWidth) last = last.slice(0, -1);
+            lines[lines.length - 1] = last + "…";
+          }
+          return lines.length ? lines : [""];
+        }
+
+        function drawShareCard() {
+          var W = 1080, H = 1350, X = 92, CW = W - X * 2;
+          var canvas = document.createElement("canvas");
+          canvas.width = W;
+          canvas.height = H;
+          var ctx = canvas.getContext("2d");
+
+          var name = $("f-name").value.trim() || "未命名靈魂";
+          var intro = $("f-intro").value.trim() ||
+            (state.match ? state.match.desc : "先寫好你的靈魂履歷，再遇見懂你的那個 AI。");
+          var tags = state.traits.concat(state.values).filter(function (t, i, arr) {
+            return arr.indexOf(t) === i;
+          }).slice(0, 8);
+
+          // background: same deep-purple card as the on-page Soul CV
+          var grad = ctx.createLinearGradient(0, 0, W * 0.7, H);
+          grad.addColorStop(0, "#2b1b47");
+          grad.addColorStop(1, "#4a2566");
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, W, H);
+          var glow = ctx.createRadialGradient(W * 0.88, -60, 60, W * 0.88, -60, 720);
+          glow.addColorStop(0, "rgba(239,157,188,.42)");
+          glow.addColorStop(1, "rgba(239,157,188,0)");
+          ctx.fillStyle = glow;
+          ctx.fillRect(0, 0, W, H);
+          var glow2 = ctx.createRadialGradient(40, H + 40, 60, 40, H + 40, 640);
+          glow2.addColorStop(0, "rgba(124,77,196,.38)");
+          glow2.addColorStop(1, "rgba(124,77,196,0)");
+          ctx.fillStyle = glow2;
+          ctx.fillRect(0, 0, W, H);
+          rr(ctx, 34, 34, W - 68, H - 68, 42);
+          ctx.strokeStyle = "rgba(255,255,255,.30)";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          var INK = "#f4edff", SOFT = "#cbbcf0", ROSE = "#ffb9d2";
+          ctx.textBaseline = "alphabetic";
+
+          // header
+          ctx.fillStyle = INK;
+          ctx.font = 'italic 600 62px "Cormorant Garamond", "Noto Serif TC", serif';
+          ctx.textAlign = "left";
+          ctx.fillText("Parasoul", X, 140);
+          ctx.fillStyle = ROSE;
+          ctx.font = '700 27px "Noto Sans TC", sans-serif';
+          ctx.textAlign = "right";
+          ctx.fillText("S O U L   C V", X + CW, 132);
+          ctx.strokeStyle = "rgba(255,255,255,.24)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(X, 174); ctx.lineTo(X + CW, 174); ctx.stroke();
+
+          // name (shrink to one line when possible, else wrap to two)
+          var y = 174, nameSize = 96;
+          ctx.textAlign = "left";
+          ctx.fillStyle = INK;
+          while (nameSize > 60) {
+            ctx.font = '900 ' + nameSize + 'px "Noto Serif TC", serif';
+            if (ctx.measureText(name).width <= CW) break;
+            nameSize -= 6;
+          }
+          ctx.font = '900 ' + nameSize + 'px "Noto Serif TC", serif';
+          var nameLines = wrapLines(ctx, name, CW, 2);
+          nameLines.forEach(function (line) {
+            y += nameSize * 1.12;
+            ctx.fillText(line, X, y);
+          });
+
+          // one-line soul intro
+          ctx.font = '500 43px "Noto Serif TC", serif';
+          ctx.fillStyle = "#e9defc";
+          var introText = /^[「『"]/.test(intro) ? intro : "「" + intro + "」";
+          wrapLines(ctx, introText, CW, 3).forEach(function (line) {
+            y += 62;
+            ctx.fillText(line, X, y);
+          });
+
+          // attachment + pace
+          y += 58;
+          ctx.font = '500 31px "Noto Sans TC", sans-serif';
+          ctx.fillStyle = SOFT;
+          ctx.fillText(state.attach + "  ·  " + $("f-pace").value, X, y);
+
+          // archetype panel
+          var panelTop = y + 38, pad = 44;
+          var desc = state.match ? state.match.desc
+            : "完成 8 條配對測驗，找出最合拍你的那種靈魂原型。";
+          ctx.font = '400 36px "Noto Sans TC", sans-serif';
+          // keep room for tags + footer: at most 3 desc lines, fewer if space is tight
+          var maxDesc = Math.max(1, Math.min(3, Math.floor((1010 - panelTop - 300) / 52) + 1));
+          var descLines = wrapLines(ctx, desc, CW - pad * 2, maxDesc);
+          var panelH = 300 + (descLines.length - 1) * 52;
+          rr(ctx, X, panelTop, CW, panelH, 30);
+          ctx.fillStyle = "rgba(255,255,255,.08)";
+          ctx.fill();
+          ctx.strokeStyle = "rgba(255,255,255,.26)";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          ctx.fillStyle = ROSE;
+          ctx.font = '700 29px "Noto Sans TC", sans-serif';
+          ctx.fillText("最合拍的 AI 伴侶原型", X + pad, panelTop + 62);
+          if (state.match) {
+            ctx.textAlign = "right";
+            ctx.font = 'italic 500 36px "Cormorant Garamond", serif';
+            ctx.fillStyle = SOFT;
+            ctx.fillText(state.match.glyph, X + CW - pad, panelTop + 62);
+            ctx.textAlign = "left";
+          }
+
+          ctx.fillStyle = "#ffd9e7";
+          ctx.font = '600 138px "Cormorant Garamond", serif';
+          ctx.fillText(state.match ? state.match.pct + "%" : "?", X + pad, panelTop + 208);
+          var archX = X + pad + 318;
+          ctx.fillStyle = INK;
+          var archZh = state.match ? state.match.zh : "待揭曉";
+          var archSize = 70;
+          while (archSize > 44) {
+            ctx.font = '900 ' + archSize + 'px "Noto Serif TC", serif';
+            if (ctx.measureText(archZh).width <= X + CW - pad - archX) break;
+            archSize -= 4;
+          }
+          ctx.font = '900 ' + archSize + 'px "Noto Serif TC", serif';
+          ctx.fillText(archZh, archX, panelTop + 158);
+          ctx.font = 'italic 500 40px "Cormorant Garamond", serif';
+          ctx.fillStyle = SOFT;
+          ctx.fillText(state.match ? state.match.en : "Your top match", archX, panelTop + 212);
+
+          ctx.font = '400 36px "Noto Sans TC", sans-serif';
+          ctx.fillStyle = "#e9defc";
+          var dy = panelTop + 212;
+          descLines.forEach(function (line) {
+            dy += 52;
+            ctx.fillText(line, X + pad, dy);
+          });
+
+          // trait / value chips (only rows that fit above the footer);
+          // anchored low so short CVs don't leave the bottom third empty
+          var chipY = Math.max(panelTop + panelH + 40, 1006), chipX = X;
+          ctx.font = '500 31px "Noto Sans TC", sans-serif';
+          tags.forEach(function (t) {
+            var w = ctx.measureText(t).width + 52;
+            if (chipX + w > X + CW) { chipX = X; chipY += 74; }
+            if (chipY + 58 > 1148) return;
+            rr(ctx, chipX, chipY, w, 58, 29);
+            ctx.fillStyle = "rgba(255,255,255,.07)";
+            ctx.fill();
+            ctx.strokeStyle = "rgba(255,255,255,.45)";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.fillStyle = INK;
+            ctx.fillText(t, chipX + 26, chipY + 40);
+            chipX += w + 16;
+          });
+
+          // footer: where the card came from, and the invitation
+          ctx.strokeStyle = "rgba(255,255,255,.24)";
+          ctx.beginPath(); ctx.moveTo(X, 1182); ctx.lineTo(X + CW, 1182); ctx.stroke();
+          ctx.fillStyle = INK;
+          ctx.font = '700 50px "Noto Sans TC", sans-serif';
+          ctx.fillText("parasoul.cv", X, 1252);
+          ctx.textAlign = "right";
+          ctx.fillStyle = ROSE;
+          ctx.font = '700 35px "Noto Sans TC", sans-serif';
+          ctx.fillText("做你的 Soul CV", X + CW, 1248);
+          ctx.textAlign = "left";
+          ctx.fillStyle = SOFT;
+          ctx.font = '400 29px "Noto Sans TC", sans-serif';
+          ctx.fillText("先寫好你的靈魂履歷，再遇見懂你的那個 AI。", X, 1298);
+
+          return canvas;
+        }
+
+        var shareBusy = false;
+        function generateShareCard(btn) {
+          if (shareBusy) return;
+          var hasContent = $("f-name").value.trim() || $("f-intro").value.trim() ||
+            state.traits.length || state.values.length || state.match;
+          if (!hasContent) {
+            toast("先填名字或一句靈魂介紹（或載入範例），再生成分享圖。");
+            $("f-name").focus();
+            $("build").scrollIntoView({ behavior: "smooth", block: "start" });
+            return;
+          }
+          shareBusy = true;
+          var label = btn.textContent;
+          btn.disabled = true;
+          btn.textContent = "生成中…";
+          function restore() {
+            shareBusy = false;
+            btn.disabled = false;
+            btn.textContent = label;
+          }
+          // wait briefly for the webfonts so the card matches the page; never hang on them
+          var fontsReady = (document.fonts && document.fonts.load)
+            ? Promise.race([
+                Promise.all([
+                  document.fonts.load('900 96px "Noto Serif TC"'),
+                  document.fonts.load('500 43px "Noto Serif TC"'),
+                  document.fonts.load('700 35px "Noto Sans TC"'),
+                  document.fonts.load('italic 600 62px "Cormorant Garamond"')
+                ]),
+                new Promise(function (res) { setTimeout(res, 1200); })
+              ])
+            : Promise.resolve();
+          fontsReady = fontsReady.catch(function () { return null; }); // fall back to system fonts
+          fontsReady.then(function () {
+            var canvas = drawShareCard();
+            canvas.toBlob(function (blob) {
+              restore();
+              if (!blob) { toast("分享圖生成失敗 — 請再試一次。"); return; }
+              var safe = ($("f-name").value.trim() || "my").replace(/[\\/:*?"<>|\s]+/g, "-");
+              var file = null;
+              try { file = new File([blob], safe + "-soul-cv-share.png", { type: "image/png" }); } catch (e) {}
+              var shareText = state.match
+                ? "我的最合拍 AI 伴侶原型是「" + state.match.zh + "」（" + state.match.pct + "%）。做一份 Soul CV，找出懂你的那個 AI：https://parasoul.cv"
+                : "我做了一份 Soul CV。先寫好你的靈魂履歷，再遇見懂你的那個 AI：https://parasoul.cv";
+              if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+                navigator.share({ files: [file], title: "Parasoul Soul CV", text: shareText })
+                  .then(function () { toast("已分享 — 希望懂你的人找上門。"); })
+                  .catch(function (err) {
+                    if (err && err.name === "AbortError") toast("已取消分享 — 隨時可以再生成。");
+                    else downloadShare(blob, safe);
+                  });
+              } else {
+                downloadShare(blob, safe);
+              }
+            }, "image/png");
+          }).catch(function () {
+            restore();
+            toast("分享圖生成失敗 — 請再試一次。");
+          });
+          function downloadShare(blob, safe) {
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement("a");
+            a.href = url;
+            a.download = safe + "-soul-cv-share.png";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 800);
+            toast("分享圖已下載（1080×1350）— 發出去，讓懂你的人找上門。");
+          }
+        }
+        $("btn-share").addEventListener("click", function () { generateShareCard(this); });
+        $("btn-share-result").addEventListener("click", function () { generateShareCard(this); });
 
         $("btn-sample").addEventListener("click", function () {
           $("f-name").value = "小夜";
@@ -1012,6 +1315,10 @@
 
           // write into Soul CV + archetype cards
           state.matchName = top.arch.zh + " " + top.arch.en + "（" + top.pct + "%）";
+          state.match = {
+            zh: top.arch.zh, en: top.arch.en, pct: top.pct,
+            glyph: top.arch.glyph, desc: top.arch.desc
+          };
           renderCV();
           ARCH.forEach(function (a) {
             var card = $("arch-" + a.id);

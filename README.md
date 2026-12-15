@@ -47,6 +47,18 @@ At ~290 visits/7 days, wait for at least ~200 views per variant before
 deciding; then keep the winner as static copy and remove the test script
 and beacons.
 
+## Soul CV share card (from 2026-12-16, suggestion #62)
+
+「生成分享圖」 buttons in the Soul CV panel and on the quiz result render a
+1080×1350 PNG entirely on-device via Canvas (no upload, no library): name,
+one-line soul intro, attachment/pace, top archetype with match %, and
+trait/value tags, footed with `parasoul.cv`. Private fields (boundaries,
+how-to-treat-me) never go on the card. Where the Web Share API accepts files
+(most mobile browsers) it opens the system share sheet with invite text
+linking back to parasoul.cv; otherwise the PNG downloads. Before the quiz the
+archetype slot shows 待揭曉 and invites the viewer to take the quiz. No new
+tracking was added for this.
+
 ## Local preview
 
 Open `index.html` in a browser, or serve the folder:
