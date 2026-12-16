@@ -73,6 +73,22 @@ defaults so the prompt works as-is, with a hint naming what to fill in.
 Unlike the share card, boundaries are included here on purpose: the text
 only ever goes where the user pastes it. No upload, no new tracking.
 
+## Soul CV JSON backup export / import (from 2026-12-17, suggestion #127)
+
+「匯出 JSON 備份」 downloads `<name>-soul-cv-backup.json` — every Soul CV field
+(name, intro, attachment, trait/value/topic tags, how-to-treat-me, boundaries,
+pace) plus the matched archetype and the quiz answers — so the CV survives a
+device change under the local-first promise. 「匯入 JSON 備份」 restores it on
+any device: complete quiz answers recompute the ranking/opener silently, a
+match-only backup restores the archetype, and importing over a non-empty CV
+asks for confirmation first. Unlike the share card this file **does** contain
+boundaries, and the UI says to keep it private. Import is defensive (64 KB cap,
+type-checked/truncated fields, only tags/options this page offers, archetype
+re-derived from the built-in list so a crafted file cannot inject markup);
+invalid files are rejected with a toast and leave the current CV untouched.
+Format: `{app:"parasoul", type:"soul-cv-backup", version:1, exportedAt,
+soulCv:{…}, match:{zh,en,pct}|null, quizAnswers:[…]}`. No upload, no tracking.
+
 ## Local preview
 
 Open `index.html` in a browser, or serve the folder:

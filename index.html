@@ -517,7 +517,13 @@
                 <button type="button" class="btn btn-ghost" id="btn-copy">複製文字版</button>
                 <button type="button" class="btn btn-ghost" id="btn-sample">載入範例</button>
               </div>
+              <div class="cv-actions">
+                <button type="button" class="btn btn-ghost" id="btn-export-json">匯出 JSON 備份</button>
+                <button type="button" class="btn btn-ghost" id="btn-import-json">匯入 JSON 備份</button>
+                <input type="file" id="file-import-json" accept=".json,application/json" hidden />
+              </div>
               <p class="share-note">分享圖 1080×1350，只含名字、一句靈魂介紹、標籤與最合拍原型，不含底線等私人內容；全在本機生成、不上傳。</p>
+              <p class="share-note">JSON 備份含底線等全部欄位與配對結果，只存進你選的檔案、不上傳 — 換裝置時匯入即可還原。請妥善保存，不要隨意分享。</p>
               <p class="toast" id="toast" role="status" aria-live="polite"></p>
             </div>
           </div>
@@ -1375,7 +1381,7 @@
           }
         });
 
-        function finishQuiz() {
+        function finishQuiz(opts) {
           var user = [0, 0, 0, 0, 0, 0];
           quiz.answers.forEach(function (a, i) {
             if (a === null) return;
@@ -1441,7 +1447,9 @@
           });
 
           showStep(2);
-          $("quiz-result").scrollIntoView({ behavior: "smooth", block: "center" });
+          if (!opts || opts.scroll !== false) {
+            $("quiz-result").scrollIntoView({ behavior: "smooth", block: "center" });
+          }
         }
 
         $("btn-retake").addEventListener("click", function () {
@@ -1450,6 +1458,261 @@
           showStep(1);
           renderQuestion();
           $("quiz-run").scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+
+        /* ================= JSON backup export / import (suggestion #127) =================
+           Local-first promise, kept: the Soul CV (including boundaries and the
+           quiz result) can be saved as a .json file on the user's own device
+           and restored on another device by importing that file. Nothing is
+           uploaded; the file never leaves the browser except as the download
+           the user asked for. Import is defensive: size-capped, parsed in a
+           try/catch, every field type-checked and truncated to the form's own
+           limits, tags/attachment/pace only accepted if they are options this
+           page actually offers, and the matched archetype is re-derived from
+           ARCH (never trusted from the file) so a crafted backup cannot inject
+           markup into the CV card. */
+        var BACKUP_MAX_BYTES = 65536;
+
+        function knownChipValues(key) {
+          var out = [];
+          groups.forEach(function (g) {
+            if (g.getAttribute("data-group") !== key) return;
+            g.querySelectorAll(".chip").forEach(function (c) {
+              out.push(c.textContent.trim());
+            });
+          });
+          return out;
+        }
+
+        function cvIsEmpty() {
+          return !$("f-name").value.trim() && !$("f-intro").value.trim() &&
+            !$("f-treat").value.trim() && !$("f-line").value.trim() &&
+            !state.traits.length && !state.values.length && !state.interests.length &&
+            state.attach === "還在摸索" && !state.match;
+        }
+
+        function collectBackup() {
+          return {
+            app: "parasoul",
+            type: "soul-cv-backup",
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            soulCv: {
+              name: $("f-name").value.trim(),
+              intro: $("f-intro").value.trim(),
+              attach: state.attach,
+              traits: state.traits.slice(),
+              values: state.values.slice(),
+              interests: state.interests.slice(),
+              treat: $("f-treat").value.trim(),
+              boundaries: $("f-line").value.trim(),
+              pace: $("f-pace").value
+            },
+            match: state.match
+              ? { zh: state.match.zh, en: state.match.en, pct: state.match.pct }
+              : null,
+            quizAnswers: quiz.answers.slice()
+          };
+        }
+
+        $("btn-export-json").addEventListener("click", function () {
+          if (cvIsEmpty() && quiz.answers.every(function (a) { return a === null; })) {
+            toast("Soul CV 還是空的 — 先填一點或載入範例，再匯出備份吧。");
+            return;
+          }
+          var blob = new Blob([JSON.stringify(collectBackup(), null, 2) + "\n"],
+            { type: "application/json;charset=utf-8" });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a");
+          var safe = ($("f-name").value.trim() || "my")
+            .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "").replace(/^\.+|\.+$/g, "") || "my";
+          a.href = url;
+          a.download = safe + "-soul-cv-backup.json";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(function () { URL.revokeObjectURL(url); }, 800);
+          toast("JSON 備份已匯出 — 含底線等私人欄位，請妥善保存；換裝置時用「匯入 JSON 備份」還原。");
+        });
+
+        function backupString(value, max, label) {
+          if (value === undefined || value === null) return "";
+          if (typeof value !== "string") throw new Error(label + "格式不正確");
+          return value.trim().slice(0, max);
+        }
+
+        function backupTags(value, key, label) {
+          if (value === undefined || value === null) return [];
+          if (!Array.isArray(value)) throw new Error(label + "格式不正確");
+          var known = knownChipValues(key);
+          var out = [];
+          value.forEach(function (item) {
+            if (typeof item === "string" && known.indexOf(item) >= 0 && out.indexOf(item) < 0) {
+              out.push(item);
+            }
+          });
+          return out;
+        }
+
+        // Returns a normalised backup or throws an Error with a user-facing message.
+        function parseBackup(text) {
+          var root;
+          try { root = JSON.parse(text); }
+          catch (e) { throw new Error("這不是有效的 JSON 檔案"); }
+          if (!root || typeof root !== "object" || Array.isArray(root)) {
+            throw new Error("備份格式不正確");
+          }
+          if (root.type !== undefined && root.type !== "soul-cv-backup") {
+            throw new Error("這不是 Parasoul Soul CV 備份檔");
+          }
+          if (root.version !== undefined &&
+              (typeof root.version !== "number" || root.version > 1)) {
+            throw new Error("備份版本比這個頁面新，請先更新頁面再匯入");
+          }
+          var cv = (root.soulCv && typeof root.soulCv === "object" && !Array.isArray(root.soulCv))
+            ? root.soulCv : root;
+          var knownFields = ["name", "intro", "attach", "traits", "values",
+            "interests", "treat", "boundaries", "line", "pace"];
+          if (!knownFields.some(function (k) { return cv[k] !== undefined; })) {
+            throw new Error("備份裡找不到 Soul CV 欄位");
+          }
+
+          var attachOptions = [];
+          $("f-attach").querySelectorAll("[data-attach]").forEach(function (b) {
+            attachOptions.push(b.getAttribute("data-attach"));
+          });
+          var paceOptions = [];
+          Array.prototype.forEach.call($("f-pace").options, function (o) {
+            paceOptions.push(o.value);
+          });
+
+          var parsed = {
+            name: backupString(cv.name, 24, "名字"),
+            intro: backupString(cv.intro, 60, "一句話介紹"),
+            attach: attachOptions.indexOf(cv.attach) >= 0 ? cv.attach : "還在摸索",
+            traits: backupTags(cv.traits, "traits", "性格標籤"),
+            values: backupTags(cv.values, "values", "核心價值"),
+            interests: backupTags(cv.interests, "interests", "聊得來的話題"),
+            treat: backupString(cv.treat, 200, "希望被怎樣對待"),
+            boundaries: backupString(
+              cv.boundaries !== undefined ? cv.boundaries : cv.line, 200, "底線"),
+            pace: paceOptions.indexOf(cv.pace) >= 0 ? cv.pace : paceOptions[0],
+            match: null,
+            quizAnswers: null
+          };
+
+          if (root.match && typeof root.match === "object" && !Array.isArray(root.match)) {
+            var arch = ARCH.filter(function (a) {
+              return a.zh === root.match.zh &&
+                (root.match.en === undefined || a.en === root.match.en);
+            })[0];
+            var pct = root.match.pct;
+            if (arch && typeof pct === "number" && isFinite(pct)) {
+              parsed.match = {
+                zh: arch.zh, en: arch.en, glyph: arch.glyph, desc: arch.desc,
+                pct: Math.max(55, Math.min(97, Math.round(pct)))
+              };
+            }
+          }
+
+          if (Array.isArray(root.quizAnswers) &&
+              root.quizAnswers.length <= QUESTIONS.length) {
+            var answers = [];
+            var valid = true;
+            for (var i = 0; i < QUESTIONS.length; i++) {
+              var ans = root.quizAnswers[i];
+              if (ans === undefined || ans === null) { answers.push(null); }
+              else if (Number.isInteger(ans) && ans >= 0 &&
+                       ans < QUESTIONS[i].opts.length) { answers.push(ans); }
+              else { valid = false; break; }
+            }
+            if (valid) parsed.quizAnswers = answers;
+          }
+          return parsed;
+        }
+
+        function applyBackup(parsed) {
+          $("f-name").value = parsed.name;
+          $("f-intro").value = parsed.intro;
+          $("f-treat").value = parsed.treat;
+          $("f-line").value = parsed.boundaries;
+          $("f-pace").value = parsed.pace;
+          state.attach = parsed.attach;
+          $("f-attach").querySelectorAll("[data-attach]").forEach(function (b) {
+            b.setAttribute("aria-pressed",
+              b.getAttribute("data-attach") === parsed.attach ? "true" : "false");
+          });
+          groups.forEach(function (g) {
+            var key = g.getAttribute("data-group");
+            g.querySelectorAll(".chip").forEach(function (c) {
+              c.setAttribute("aria-pressed",
+                parsed[key].indexOf(c.textContent.trim()) >= 0 ? "true" : "false");
+            });
+            state[key] = picked(g);
+          });
+
+          var complete = parsed.quizAnswers &&
+            parsed.quizAnswers.every(function (a) { return a !== null; });
+          if (complete) {
+            // Recompute the result from the answers so CV, ranking and opener
+            // all agree, without yanking the page down to the quiz section.
+            quiz.answers = parsed.quizAnswers.slice();
+            finishQuiz({ scroll: false });
+          } else {
+            quiz.answers = parsed.quizAnswers
+              ? parsed.quizAnswers.slice()
+              : new Array(QUESTIONS.length).fill(null);
+            quiz.idx = 0;
+            showStep(0);
+            ARCH.forEach(function (a) {
+              var card = $("arch-" + a.id);
+              card.classList.remove("has-score");
+              card.querySelector(".a-score").textContent = "";
+            });
+            state.match = parsed.match;
+            state.matchName = parsed.match
+              ? parsed.match.zh + " " + parsed.match.en + "（" + parsed.match.pct + "%）"
+              : null;
+          }
+          renderCV();
+        }
+
+        $("btn-import-json").addEventListener("click", function () {
+          $("file-import-json").click();
+        });
+
+        $("file-import-json").addEventListener("change", function () {
+          var input = this;
+          var file = input.files && input.files[0];
+          input.value = ""; // allow re-importing the same file later
+          if (!file) return;
+          if (file.size > BACKUP_MAX_BYTES) {
+            toast("備份檔太大了（上限 64 KB）— 請確認選的是 Parasoul 匯出的 JSON 備份。");
+            return;
+          }
+          var reader = new FileReader();
+          reader.onerror = function () {
+            toast("讀不到這個檔案 — 請再試一次，或換一個備份檔。");
+          };
+          reader.onload = function () {
+            var parsed;
+            try {
+              parsed = parseBackup(String(reader.result || ""));
+            } catch (err) {
+              toast("匯入失敗：" + err.message + "。目前的 Soul CV 沒有被改動。");
+              return;
+            }
+            if (!cvIsEmpty() &&
+                !window.confirm("匯入會覆蓋目前填寫的 Soul CV，確定要還原這份備份嗎？")) {
+              toast("已取消匯入 — 目前的 Soul CV 不變。");
+              return;
+            }
+            applyBackup(parsed);
+            toast("備份已還原" + (parsed.name ? "（" + parsed.name + "）" : "") +
+              (state.match ? " — Soul CV 與配對結果都回來了" : " — Soul CV 已回來") +
+              "，全程在本機完成、沒有上傳。");
+          };
+          reader.readAsText(file);
         });
 
         renderCV();
