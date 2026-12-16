@@ -59,6 +59,20 @@ linking back to parasoul.cv; otherwise the PNG downloads. Before the quiz the
 archetype slot shows 待揭曉 and invites the viewer to take the quiz. No new
 tracking was added for this.
 
+## AI companion opener prompt (from 2026-12-16, suggestion #87)
+
+After the matching quiz, the result now ends with a copy-paste opening
+message for any AI companion: 「一鍵複製開場白」 copies a first-person
+self-introduction generated on-device from the Soul CV fields — name,
+one-line intro, traits/values/topics, attachment type with guidance,
+matched archetype with match %, how-to-treat-me, boundaries, and pace
+with a concrete rhythm instruction — plus a gentle "how we start" close.
+It updates live if the user goes back and edits the CV. Empty
+how-to-treat-me/boundaries fields fall back to basic healthy-boundary
+defaults so the prompt works as-is, with a hint naming what to fill in.
+Unlike the share card, boundaries are included here on purpose: the text
+only ever goes where the user pastes it. No upload, no new tracking.
+
 ## Local preview
 
 Open `index.html` in a browser, or serve the folder:

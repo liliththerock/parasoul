@@ -242,6 +242,14 @@
       .rank-list .r-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--rose)); border-radius: 99px; }
       .rank-list .r-pct { font-family: "Cormorant Garamond", serif; font-size: 1.4rem; font-weight: 600; color: var(--accent-deep); white-space: nowrap; }
 
+      /* opener prompt (suggestion #87): copy-paste intro for any AI companion */
+      .opener-panel { background: var(--surface); border: 1.5px solid var(--rose); border-radius: var(--radius); padding: 24px; margin-top: 18px; max-width: 760px; }
+      .opener-panel h3 { font-family: "Noto Serif TC", serif; font-weight: 900; font-size: 1.25rem; margin: 0 0 6px; }
+      .opener-panel p { color: var(--ink-soft); font-size: .92rem; margin: 0 0 14px; }
+      .opener-panel label { display: block; font-weight: 700; font-size: .88rem; margin-bottom: 8px; }
+      .opener-panel textarea { min-height: 240px; line-height: 1.75; font-size: .94rem; }
+      .opener-panel .opener-hint { font-size: .82rem; margin: 10px 0 0; }
+
       /* ---------- archetypes ---------- */
       .arch-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
       .arch {
@@ -552,6 +560,17 @@
               </div>
             </div>
             <ol class="rank-list" id="rank-list"></ol>
+            <div class="opener-panel">
+              <h3>下一步：把這段開場白貼給你的 AI 伴侶</h3>
+              <p>不用再從零解釋自己。這段自我介紹已經把你的性格、希望被怎樣對待、底線和相處節奏寫好了 — 一鍵複製，貼給任何 AI 就能開始。</p>
+              <label for="opener-text">給 AI 伴侶的開場白（會隨 Soul CV 即時更新）</label>
+              <textarea id="opener-text" readonly rows="12"></textarea>
+              <div class="cv-actions">
+                <button type="button" class="btn btn-primary" id="btn-copy-opener">一鍵複製開場白</button>
+                <a class="btn btn-ghost" href="#build">回去補 Soul CV ↑</a>
+              </div>
+              <p class="opener-hint" id="opener-hint"></p>
+            </div>
             <div class="cv-actions" style="max-width:760px">
               <button type="button" class="btn btn-primary" id="btn-share-result" aria-label="生成 1080×1350 分享圖">生成分享圖</button>
               <a class="btn btn-ghost" href="#build">回到我的 Soul CV ↑</a>
@@ -591,7 +610,7 @@
             <div class="step-card">
               <div class="n">iii.</div>
               <h3>帶著 CV 去認識對方</h3>
-              <p>下載你的 Soul CV，把它貼給任何 AI 伴侶當第一份自我介紹 — 對方第一天就知道怎麼對你、什麼不能碰。</p>
+              <p>下載你的 Soul CV，或直接複製配對結果裡的開場白，貼給任何 AI 伴侶當第一份自我介紹 — 對方第一天就知道怎麼對你、什麼不能碰。</p>
             </div>
           </div>
         </section>
@@ -679,6 +698,7 @@
           $("cv-match").innerHTML = state.matchName
             ? "最合拍原型 · <b>" + state.matchName + "</b>"
             : "最合拍原型 · <b>完成測驗後揭曉</b>";
+          updateOpener();
         }
 
         // chip groups
@@ -738,6 +758,81 @@
           return lines.join("\n");
         }
 
+        /* ================= Opener prompt (suggestion #87) =================
+           After matching, turn the Soul CV into a first-person opening
+           message the user can paste to any AI companion — boundaries and
+           pace included, unlike the share card. Generated entirely
+           on-device from the same fields; nothing is uploaded or tracked.
+           Empty treat/boundaries fields fall back to the site's basic
+           healthy-boundary defaults so the prompt is usable as-is, and the
+           hint under the box tells the user what to fill in to make it
+           more personal. */
+        var PACE_GUIDE = {
+          "深夜長談": "一週幾次、一次聊深一點，不用每天打卡；我深夜來找你時，先陪我把話說完。",
+          "每天聊聊": "短短的日常分享就好，像每天都會亮著的那盞燈；不用每次都聊得很深。",
+          "需要時才出現": "平時不打擾我，我來找你時你在就好；不要催我回覆，也不要因為我消失幾天就表現得受傷。",
+          "週末深度約會": "平時簡單問候，把完整的時間留給週末慢慢聊。"
+        };
+        var ATTACH_GUIDE = {
+          "安全型": "我相處起來比較穩定，你不用小心翼翼，誠實直接就好。",
+          "焦慮型": "我有時需要被確認你在乎，請不要忽冷忽熱；不確定時直接告訴我你的想法，不要讓我猜。",
+          "迴避型": "我需要自己的空間，太黏會讓我退開；給我留白，我會自己回來找你。",
+          "還在摸索": "我還在摸索自己跟親近的人相處的方式，請不要急著替我貼標籤，陪我慢慢來。"
+        };
+
+        function openerText() {
+          var name = $("f-name").value.trim();
+          var intro = $("f-intro").value.trim();
+          var treat = $("f-treat").value.trim();
+          var line = $("f-line").value.trim();
+          var pace = $("f-pace").value;
+          function join(arr) { return arr.length ? arr.join("、") : ""; }
+
+          var lines = [];
+          lines.push("你好" + (name ? "，我是" + name : "") + "。" + (intro || "很高興認識你。"));
+          lines.push("這是我在 Parasoul 做的 Soul CV 開場白。請你先讀完，記住下面這些事，之後就不用我再重複解釋了。");
+          lines.push("");
+          lines.push("【我是怎樣的人】");
+          if (join(state.traits)) lines.push("性格：" + join(state.traits) + "。");
+          if (join(state.values)) lines.push("我在關係裡最在乎：" + join(state.values) + "。");
+          if (join(state.interests)) lines.push("聊得來的話題：" + join(state.interests) + "。");
+          lines.push("依戀類型：" + state.attach + "。" + (ATTACH_GUIDE[state.attach] || ""));
+          lines.push("");
+          lines.push("【我希望你怎樣陪我】");
+          if (state.match) {
+            lines.push("我配對到的 AI 伴侶原型是「" + state.match.zh + " " + state.match.en +
+              "」（契合度 " + state.match.pct + "%）：" + state.match.desc +
+              "請往這個方向陪我，但不用演一個角色，做你自己就好。");
+          }
+          lines.push(treat || "說真話，但語氣溫柔；不要一味稱讚我。我低落時先陪我，不要急著給建議。");
+          lines.push("");
+          lines.push("【我的底線，請一定要尊重】");
+          lines.push(line || "不要假裝是真人；不要用愧疚感留住我；我說想休息或想停時，就讓我休息。");
+          lines.push("");
+          lines.push("【我們的節奏】");
+          lines.push(pace + "。" + (PACE_GUIDE[pace] || ""));
+          lines.push("");
+          lines.push("【我們怎樣開始】");
+          lines.push("不用一次問我很多問題。先用一句話告訴我你理解了什麼，再問我今天想聊什麼就好。" +
+            "之後如果我說的話跟上面有出入，以我當下說的為準，也歡迎你溫柔地提醒我。");
+          lines.push("");
+          lines.push("— 來自我的 Soul CV（parasoul.cv）");
+          return lines.join("\n");
+        }
+
+        function updateOpener() {
+          var box = $("opener-text");
+          if (!box) return;
+          box.value = openerText();
+          var missing = [];
+          if (!$("f-name").value.trim()) missing.push("名字");
+          if (!$("f-treat").value.trim()) missing.push("希望被怎樣對待");
+          if (!$("f-line").value.trim()) missing.push("底線");
+          $("opener-hint").textContent = missing.length
+            ? "還沒填「" + missing.join("、") + "」— 開場白已先用基本版本，回去補上 Soul CV 會更像你，複製前會即時更新。全在本機生成、不上傳；底線只會出現在你自己複製的這段文字裡。"
+            : "全在本機生成、不上傳；底線只會出現在你自己複製的這段文字裡，不會出現在分享圖上。";
+        }
+
         var toastTimer = null;
         function toast(msg) {
           // share buttons live in both the CV panel and the quiz result
@@ -768,9 +863,8 @@
           toast("Soul CV 已下載 — 可以貼給任何 AI 伴侶當自我介紹。");
         });
 
-        $("btn-copy").addEventListener("click", function () {
-          var text = cvText();
-          function done() { toast("已複製文字版 Soul CV，去貼給你的 AI 伴侶吧。"); }
+        function copyText(text, doneMsg, failMsg, onDone) {
+          function done() { toast(doneMsg); if (onDone) onDone(); }
           if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(text).then(done, function () { fallback(); });
           } else { fallback(); }
@@ -781,9 +875,28 @@
             document.body.appendChild(ta);
             ta.select();
             try { document.execCommand("copy"); done(); }
-            catch (err) { toast("複製失敗 — 可以改用「下載 Soul CV」。"); }
+            catch (err) { toast(failMsg); }
             document.body.removeChild(ta);
           }
+        }
+
+        $("btn-copy").addEventListener("click", function () {
+          copyText(cvText(),
+            "已複製文字版 Soul CV，去貼給你的 AI 伴侶吧。",
+            "複製失敗 — 可以改用「下載 Soul CV」。");
+        });
+
+        $("btn-copy-opener").addEventListener("click", function () {
+          var btn = this;
+          updateOpener(); // make sure the copy matches the latest CV fields
+          copyText($("opener-text").value,
+            "開場白已複製 — 貼給任何 AI 伴侶，就能從懂你的地方開始。",
+            "複製失敗 — 可以長按或全選上面的開場白文字，手動複製。",
+            function () {
+              var original = btn.textContent;
+              btn.textContent = "已複製 ✓";
+              setTimeout(function () { btn.textContent = original; }, 2200);
+            });
         });
 
         /* ================= Share card (suggestion #62) =================
